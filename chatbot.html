@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>FAQ Chatbot</title>
+
+  <style>
+    *{
+      margin:0;
+      padding:0;
+      box-sizing:border-box;
+      font-family:Arial, sans-serif;
+    }
+
+    body{
+      background:#f1f5f9;
+      display:flex;
+      justify-content:center;
+      align-items:center;
+      height:100vh;
+    }
+
+    .chat-container{
+      width:420px;
+      background:#fff;
+      border-radius:12px;
+      box-shadow:0 4px 12px rgba(0,0,0,0.2);
+      overflow:hidden;
+    }
+
+    .chat-header{
+      background:#007bff;
+      color:white;
+      padding:15px;
+      text-align:center;
+      font-size:22px;
+      font-weight:bold;
+    }
+
+    .chat-box{
+      height:450px;
+      overflow-y:auto;
+      padding:15px;
+      background:#f9fafb;
+    }
+
+    .message{
+      max-width:80%;
+      padding:10px 14px;
+      margin-bottom:12px;
+      border-radius:12px;
+      line-height:1.4;
+      word-wrap:break-word;
+    }
+
+    .user{
+      background:#007bff;
+      color:white;
+      margin-left:auto;
+      border-bottom-right-radius:0;
+    }
+
+    .bot{
+      background:#e5e7eb;
+      color:black;
+      border-bottom-left-radius:0;
+    }
+
+    .input-area{
+      display:flex;
+      border-top:1px solid #ddd;
+    }
+
+    .input-area input{
+      flex:1;
+      padding:14px;
+      border:none;
+      outline:none;
+      font-size:16px;
+    }
+
+    .input-area button{
+      padding:14px 20px;
+      border:none;
+      background:#007bff;
+      color:white;
+      cursor:pointer;
+      font-size:16px;
+    }
+
+    .input-area button:hover{
+      background:#0056b3;
+    }
+  </style>
+</head>
+
+<body>
+
+<div class="chat-container">
+
+  <div class="chat-header">
+    FAQ Chatbot
+  </div>
+
+  <div class="chat-box" id="chatBox">
+
+    <div class="message bot">
+      Hello 👋 Ask me any FAQ question.
+    </div>
+
+  </div>
+
+  <div class="input-area">
+    <input 
+      type="text" 
+      id="userInput" 
+      placeholder="Type your question..."
+      onkeypress="handleKey(event)"
+    />
+
+    <button onclick="sendMessage()">
+      Send
+    </button>
+  </div>
+
+</div>
+
+<script>
+
+  // FAQ DATASET
+  const faqs = [
+
+    {
+      question: "what is your return policy",
+      answer: "You can return products within 30 days."
+    },
+
+    {
+      question: "how can i track my order",
+      answer: "You can track your order using the tracking ID sent to your email."
+    },
+
+    {
+      question: "do you offer customer support",
+      answer: "Yes, customer support is available 24/7."
+    },
+
+    {
+      question: "what payment methods are accepted",
+      answer: "We accept Credit Card, Debit Card, UPI, and PayPal."
+    },
+
+    {
+      question: "how long does delivery take",
+      answer: "Delivery usually takes 3 to 7 business days."
+    }
+  ];
+
+
+  // TEXT PREPROCESSING
+  function preprocess(text){
+
+    return text
+      .toLowerCase()
+      .replace(/[^\w\s]/gi, "")
+      .split(" ");
+  }
+
+
+  // COSINE SIMILARITY
+  function cosineSimilarity(vec1, vec2){
+
+    const uniqueWords = [...new Set([...vec1, ...vec2])];
+
+    let a = [];
+    let b = [];
+
+    uniqueWords.forEach(word => {
+
+      a.push(vec1.filter(w => w === word).length);
+
+      b.push(vec2.filter(w => w === word).length);
+    });
+
+    let dotProduct = 0;
+    let magnitudeA = 0;
+    let magnitudeB = 0;
+
+    for(let i = 0; i < a.length; i++){
+
+      dotProduct += a[i] * b[i];
+
+      magnitudeA += a[i] * a[i];
+
+      magnitudeB += b[i] * b[i];
+    }
+
+    magnitudeA = Math.sqrt(magnitudeA);
+
+    magnitudeB = Math.sqrt(magnitudeB);
+
+    if(magnitudeA === 0 || magnitudeB === 0){
+      return 0;
+    }
+
+    return dotProduct / (magnitudeA * magnitudeB);
+  }
+
+
+  // FIND BEST MATCH
+  function getBestAnswer(userQuestion){
+
+    const processedUser = preprocess(userQuestion);
+
+    let bestScore = 0;
+
+    let bestAnswer = "";
+
+    faqs.forEach(faq => {
+
+      const processedFAQ = preprocess(faq.question);
+
+      const similarityScore =
+        cosineSimilarity(processedUser, processedFAQ);
+
+      if(similarityScore > bestScore){
+
+        bestScore = similarityScore;
+
+        bestAnswer = faq.answer;
+      }
+    });
+
+
+    // MINIMUM MATCH THRESHOLD
+    if(bestScore < 0.4){
+
+      return "Sorry, I could not understand your question.";
+    }
+
+    return bestAnswer;
+  }
+
+
+  // SEND MESSAGE
+  function sendMessage(){
+
+    const input = document.getElementById("userInput");
+
+    const chatBox = document.getElementById("chatBox");
+
+    const userText = input.value.trim();
+
+    if(userText === ""){
+      return;
+    }
+
+
+    // USER MESSAGE
+    const userMessage = document.createElement("div");
+
+    userMessage.classList.add("message", "user");
+
+    userMessage.innerText = userText;
+
+    chatBox.appendChild(userMessage);
+
+
+    // BOT RESPONSE
+    const botMessage = document.createElement("div");
+
+    botMessage.classList.add("message", "bot");
+
+    const answer = getBestAnswer(userText);
+
+    setTimeout(() => {
+
+      botMessage.innerText = answer;
+
+      chatBox.appendChild(botMessage);
+
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+    }, 500);
+
+
+    input.value = "";
+  }
+
+
+  // ENTER KEY SUPPORT
+  function handleKey(event){
+
+    if(event.key === "Enter"){
+
+      sendMessage();
+    }
+  }
+
+</script>
+
+</body>
+</html>
